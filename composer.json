@@ -19,7 +19,7 @@
 		"php": ">=8.2",
 		"automattic/jetpack-autoloader": "^6.0",
 		"pronamic/wp-money": "^2.4",
-		"woocommerce/action-scheduler": "^3.7"
+		"woocommerce/action-scheduler": "^4.2"
 	},
 	"require-dev": {
 		"pronamic/wp-coding-standards": "^2.1",
