@@ -166,19 +166,37 @@ final class BillingPeriod {
 	 * @return float
 	 */
 	public function get_factor(): float {
-		$total_days = (int) $this->interval_start->diff( $this->interval_end )->days;
+		$total_days = $this->get_interval_days();
 
 		if ( 0 === $total_days ) {
 			return 0.0;
 		}
 
-		$billable_days = (int) $this->start->diff( $this->end )->days;
+		$billable_days = $this->get_days();
 
 		if ( $billable_days === $total_days ) {
 			return 1.0;
 		}
 
 		return $billable_days / $total_days;
+	}
+
+	/**
+	 * Get the number of billed days in this period.
+	 *
+	 * @return int
+	 */
+	public function get_days(): int {
+		return (int) $this->start->diff( $this->end )->days;
+	}
+
+	/**
+	 * Get the number of days in the full interval this period is part of.
+	 *
+	 * @return int
+	 */
+	public function get_interval_days(): int {
+		return (int) $this->interval_start->diff( $this->interval_end )->days;
 	}
 
 	/**
