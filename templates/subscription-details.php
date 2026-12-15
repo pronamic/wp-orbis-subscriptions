@@ -102,6 +102,45 @@ if ( ! empty( $subscription->billed_to ) ) {
 	$billed_to = new \DateTimeImmutable( $subscription->billed_to, $utc );
 }
 
+/**
+ * Child subscriptions, for example the licences of a Google Workspace subscription.
+ *
+ * @link https://github.com/pronamic/orbis.pronamic.nl/issues/83
+ */
+$child_subscriptions = $wpdb->get_results(
+	$wpdb->prepare(
+		<<<SQL
+		SELECT
+			subscription.post_id,
+			subscription.name,
+			subscription.activation_date,
+			subscription.cancel_date,
+			subscription.expiration_date
+		FROM
+			$wpdb->orbis_subscriptions AS subscription
+				INNER JOIN
+			$wpdb->posts AS post
+					ON subscription.post_id = post.ID
+		WHERE
+			post.post_parent = %d
+				AND
+			post.post_type = 'orbis_subscription'
+				AND
+			post.post_status = 'publish'
+		ORDER BY
+			subscription.activation_date,
+			subscription.name
+		;
+		SQL,
+		$post->ID
+	)
+);
+
+$active_child_subscriptions = \array_filter(
+	$child_subscriptions,
+	fn( $child ) => null === $child->cancel_date || $child->expiration_date >= \gmdate( 'Y-m-d' )
+);
+
 ?>
 <div class="card mb-3">
 	<div class="card-header"><?php esc_html_e( 'Subscription Details', 'orbis-subscriptions' ); ?></div>
@@ -114,6 +153,15 @@ if ( ! empty( $subscription->billed_to ) ) {
 					<dt><?php esc_html_e( 'Customer', 'orbis-subscriptions' ); ?></dt>
 					<dd>
 						<a href="<?php echo esc_url( get_permalink( $customer_post_id ) ); ?>"><?php echo esc_html( get_the_title( $customer_post_id ) ); ?></a>
+					</dd>
+
+				<?php endif; ?>
+
+				<?php if ( $post->post_parent > 0 ) : ?>
+
+					<dt><?php esc_html_e( 'Parent Subscription', 'orbis-subscriptions' ); ?></dt>
+					<dd>
+						<a href="<?php echo esc_url( get_permalink( $post->post_parent ) ); ?>"><?php echo esc_html( get_the_title( $post->post_parent ) ); ?></a>
 					</dd>
 
 				<?php endif; ?>
@@ -214,6 +262,39 @@ if ( ! empty( $subscription->billed_to ) ) {
 					<dt><?php esc_html_e( 'Agreement', 'orbis-subscriptions' ); ?></dt>
 					<dd>
 						<a href="<?php echo esc_url( get_permalink( $agreement ) ); ?>"><?php echo get_the_title( $agreement ); ?></a>
+					</dd>
+
+				<?php endif; ?>
+
+				<?php if ( \count( $child_subscriptions ) > 0 ) : ?>
+
+					<dt><?php esc_html_e( 'Child Subscriptions', 'orbis-subscriptions' ); ?></dt>
+					<dd>
+						<?php
+
+						echo esc_html(
+							\sprintf(
+								/* translators: %d: Number of active child subscriptions. */
+								\_n( '%d active', '%d active', \count( $active_child_subscriptions ), 'orbis-subscriptions' ),
+								\count( $active_child_subscriptions )
+							)
+						);
+
+						?>
+
+						<ul class="list-unstyled mb-0">
+							<?php foreach ( $child_subscriptions as $child_subscription ) : ?>
+
+								<li>
+									<?php if ( null === $child_subscription->cancel_date ) : ?>
+										<a href="<?php echo esc_url( get_permalink( $child_subscription->post_id ) ); ?>"><?php echo esc_html( $child_subscription->name ); ?></a>
+									<?php else : ?>
+										<del><a href="<?php echo esc_url( get_permalink( $child_subscription->post_id ) ); ?>"><?php echo esc_html( $child_subscription->name ); ?></a></del>
+									<?php endif; ?>
+								</li>
+
+							<?php endforeach; ?>
+						</ul>
 					</dd>
 
 				<?php endif; ?>

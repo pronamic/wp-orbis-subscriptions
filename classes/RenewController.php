@@ -89,10 +89,15 @@ class RenewController {
 				FROM
 					$wpdb->orbis_subscriptions AS subscription
 						INNER JOIN
+					$wpdb->posts AS post
+							ON subscription.post_id = post.ID
+						INNER JOIN
 					$wpdb->orbis_products AS product
 							ON subscription.product_id = product.id
 				WHERE
 					product.auto_renew
+						AND
+					post.post_parent = 0
 						AND
 					subscription.expiration_date < %s
 						AND
@@ -113,8 +118,12 @@ class RenewController {
 			)
 		);
 
-		foreach ( $data as $item ) {
-			$this->log( \sprintf( 'Renewing subscription #%d.', $item->subscription_id ) );
+		$total = \count( $data );
+
+		$this->log( \sprintf( 'Found %d subscriptions to renew.', $total ) );
+
+		foreach ( $data as $index => $item ) {
+			$this->log( \sprintf( '[%d/%d] Renewing subscription #%d.', $index + 1, $total, $item->subscription_id ) );
 
 			$expiration_date_old = DateTimeImmutable::createFromFormat( 'Y-m-d', $item->subscription_expiration_date );
 
@@ -122,12 +131,7 @@ class RenewController {
 				throw new \Exception( 'Cannot process the expiration date: ' . \esc_html( $item->subscription_expiration_date ) );
 			}
 
-			$expiration_date_new = match ( $item->product_interval ) {
-				'2Y' => $expiration_date_old->modify( '+2 year' ),
-				'Y' => $expiration_date_old->modify( '+1 year' ),
-				'M' => $expiration_date_old->modify( '+1 month' ),
-				default => throw new \Exception( 'Unsupported product interval: ' . \esc_html( $item->product_interval ) ),
-			};
+			$expiration_date_new = BillingPeriod::from_start( $expiration_date_old, $item->product_interval )->get_end();
 
 			$result = $wpdb->update(
 				$wpdb->orbis_subscriptions,
@@ -170,7 +174,17 @@ class RenewController {
 				]
 			);
 
-			$this->log( \sprintf( 'Renewed subscription #%d from "%s" to "%s".', $item->subscription_id, $expiration_date_old->format( 'Y-m-d' ), $expiration_date_new->format( 'Y-m-d' ) ) );
+			$this->log( \sprintf( '[%d/%d] Renewed subscription #%d from "%s" to "%s".', $index + 1, $total, $item->subscription_id, $expiration_date_old->format( 'Y-m-d' ), $expiration_date_new->format( 'Y-m-d' ) ) );
+
+			$children = ParentController::update_children_expiration_date( $item->subscription_post_id, $expiration_date_new->format( 'Y-m-d' ) );
+
+			if ( $children > 0 ) {
+				$this->log( \sprintf( '[%d/%d] Updated the expiration date of %d child subscriptions to "%s".', $index + 1, $total, $children, $expiration_date_new->format( 'Y-m-d' ) ) );
+			}
+		}
+
+		if ( \method_exists( WP_CLI::class, 'success' ) ) {
+			WP_CLI::success( \sprintf( 'Renewed %d subscriptions.', $total ) );
 		}
 	}
 }

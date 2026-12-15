@@ -34,6 +34,7 @@ class Plugin {
 		}
 
 		( new RenewController() )->setup();
+		( new ParentController() )->setup();
 		( new SubscribersExportController() )->setup();
 		( new TemplateController() )->setup();
 		( new QueryController() )->setup();

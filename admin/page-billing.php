@@ -12,6 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use Pronamic\Orbis\Subscriptions\BillingPeriod;
 use Pronamic\WordPress\Money\Money;
 
 global $wpdb;
@@ -25,6 +26,13 @@ $where_condition .= $wpdb->prepare( ' ( subscription.billed_to IS NULL OR subscr
 $where_condition .= ' AND ( subscription.cancel_date IS NULL OR subscription.cancel_date > DATE_SUB( subscription.expiration_date, INTERVAL 14 DAY ) )';
 $where_condition .= ' AND ( subscription.end_date IS NULL OR subscription.end_date > subscription.expiration_date )';
 $where_condition .= ' ) ';
+
+/**
+ * Parent subscriptions are not billed, their child subscriptions (licences) are.
+ *
+ * @link https://github.com/pronamic/orbis.pronamic.nl/issues/83
+ */
+$where_condition .= " AND NOT EXISTS ( SELECT 1 FROM $wpdb->posts AS child_post WHERE child_post.post_parent = subscription.post_id AND child_post.post_type = 'orbis_subscription' ) ";
 
 if ( array_key_exists( 'billing_until', $_GET ) ) {
 	$billing_until_string = \sanitize_text_field( \wp_unslash( $_GET['billing_until'] ) );
@@ -63,10 +71,19 @@ $query = <<<SQL
 		subscription.activation_date,
 		subscription.expiration_date,
 		subscription.cancel_date,
-		subscription.billed_to
+		subscription.billed_to,
+		parent.post_id AS parent_post_id,
+		parent.name AS parent_name,
+		parent.expiration_date AS parent_expiration_date
 	FROM
 		$wpdb->orbis_subscriptions AS subscription
 		$customer_join
+			INNER JOIN
+		$wpdb->posts AS post
+				ON subscription.post_id = post.ID
+			LEFT JOIN
+		$wpdb->orbis_subscriptions AS parent
+				ON ( post.post_parent > 0 AND parent.post_id = post.post_parent )
 			LEFT JOIN
 		$wpdb->orbis_products AS product
 				ON subscription.product_id = product.id
@@ -89,6 +106,12 @@ $subscriptions = $wpdb->get_results( $query );
 $customers = [];
 
 foreach ( $subscriptions as $subscription ) {
+	$subscription->billing_period = BillingPeriod::from_start(
+		new DateTimeImmutable( empty( $subscription->billed_to ) ? $subscription->activation_date : $subscription->billed_to ),
+		$subscription->interval,
+		null === $subscription->parent_expiration_date ? null : new DateTimeImmutable( $subscription->parent_expiration_date )
+	);
+
 	$customer_id      = $subscription->customer_id;
 	$billing_group_id = $subscription->billing_group_id;
 
@@ -165,8 +188,10 @@ foreach ( $subscriptions as $subscription ) {
 						<th scope="col"><?php esc_html_e( 'Interval', 'orbis-subscriptions' ); ?></th>
 						<th scope="col"><?php esc_html_e( 'Price', 'orbis-subscriptions' ); ?></th>
 						<th scope="col"><?php esc_html_e( 'Name', 'orbis-subscriptions' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Parent Subscription', 'orbis-subscriptions' ); ?></th>
 						<th scope="col"><?php esc_html_e( 'Start Date', 'orbis-subscriptions' ); ?></th>
 						<th scope="col"><?php esc_html_e( 'End Date', 'orbis-subscriptions' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Quantity', 'orbis-subscriptions' ); ?></th>
 						<th scope="col"><?php esc_html_e( 'Cancel Date', 'orbis-subscriptions' ); ?></th>
 					</tr>
 				</thead>
@@ -181,7 +206,7 @@ foreach ( $subscriptions as $subscription ) {
 
 							$total = 0;
 							foreach ( $customer->subscriptions as $i => $result ) {
-								$total += $result->price;
+								$total += $result->price * round( $result->billing_period->get_factor(), 2 );
 							}
 
 							$total_price = new Money( $total, 'EUR' );
@@ -190,7 +215,7 @@ foreach ( $subscriptions as $subscription ) {
 
 							?>
 						</td>
-						<td colspan="4">
+						<td colspan="6">
 
 						</td>
 					</tr>
@@ -202,34 +227,8 @@ foreach ( $subscriptions as $subscription ) {
 
 						<?php
 
-						$name = 'subscriptions[%s][%s]';
-
-						$date_start = new DateTimeImmutable( empty( $result->billed_to ) ? $result->activation_date : $result->billed_to );
-						$date_end   = clone $date_start;
-
-						switch ( $result->interval ) {
-							case 'M':
-								$date_end = $date_start->modify( '+1 month' );
-
-								break;
-							case 'Q':
-								$date_end = $date_start->modify( '+3 month' );
-
-								break;
-							case '2Y':
-								$date_end = $date_start->modify( '+2 year' );
-
-								break;
-							case '3Y':
-								$date_end = $date_start->modify( '+3 year' );
-
-								break;
-							case 'Y':
-							default:
-								$date_end = $date_start->modify( '+1 year' );
-
-								break;
-						}
+						$date_start = $result->billing_period->get_start();
+						$date_end   = $result->billing_period->get_end();
 
 						?>
 						<tr>
@@ -254,10 +253,20 @@ foreach ( $subscriptions as $subscription ) {
 								<?php echo esc_html( $result->name ); ?>
 							</td>
 							<td>
+								<?php if ( null !== $result->parent_post_id ) : ?>
+									<a href="<?php echo esc_url( get_permalink( $result->parent_post_id ) ); ?>">
+										<?php echo esc_html( $result->parent_name ); ?>
+									</a>
+								<?php endif; ?>
+							</td>
+							<td>
 								<?php echo esc_html( date_i18n( 'D j M Y', $date_start->getTimestamp() ) ); ?>
 							</td>
 							<td>
 								<?php echo esc_html( date_i18n( 'D j M Y', $date_end->getTimestamp() ) ); ?>
+							</td>
+							<td>
+								<?php echo esc_html( number_format_i18n( $result->billing_period->get_factor(), 2 ) ); ?>
 							</td>
 							<td>
 								<?php echo esc_html( $result->cancel_date ); ?>

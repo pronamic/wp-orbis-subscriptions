@@ -24,6 +24,7 @@ function orbis_subscriptions_create_initial_post_types() {
 				'menu_name'          => __( 'Subscriptions', 'orbis-subscriptions' ),
 			],
 			'public'        => true,
+			'hierarchical'  => true,
 			'menu_position' => 30,
 			'menu_icon'     => 'dashicons-share-alt',
 			'supports'      => [
@@ -32,6 +33,7 @@ function orbis_subscriptions_create_initial_post_types() {
 				'author',
 				'comments',
 				'revisions',
+				'page-attributes',
 			],
 			'has_archive'   => true,
 			'show_in_rest'  => true,

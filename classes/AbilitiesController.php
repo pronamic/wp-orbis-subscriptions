@@ -158,6 +158,14 @@ class AbilitiesController {
 											'interval' => $nullable_string,
 										],
 									],
+									'parent'          => [
+										'type'       => [ 'object', 'null' ],
+										'properties' => [
+											'id'      => [ 'type' => 'integer' ],
+											'post_id' => [ 'type' => 'integer' ],
+											'name'    => [ 'type' => 'string' ],
+										],
+									],
 									'activation_date' => $nullable_string,
 									'expiration_date' => $nullable_string,
 									'cancel_date'     => $nullable_string,
@@ -234,7 +242,10 @@ class AbilitiesController {
 			subscription.end_date,
 			subscription.billed_to,
 			post.post_title,
-			post.comment_count
+			post.comment_count,
+			parent.id AS parent_id,
+			parent.post_id AS parent_post_id,
+			parent.name AS parent_name
 			SQL;
 
 		$join = <<<SQL
@@ -242,6 +253,9 @@ class AbilitiesController {
 				INNER JOIN
 			$wpdb->posts AS post
 					ON subscription.post_id = post.ID
+				LEFT JOIN
+			$wpdb->orbis_subscriptions AS parent
+					ON ( post.post_parent > 0 AND parent.post_id = post.post_parent )
 			SQL;
 
 		if ( $has_customers ) {
@@ -452,6 +466,16 @@ class AbilitiesController {
 			];
 		}
 
+		$parent = null;
+
+		if ( null !== $row->parent_id ) {
+			$parent = [
+				'id'      => (int) $row->parent_id,
+				'post_id' => (int) $row->parent_post_id,
+				'name'    => $row->parent_name,
+			];
+		}
+
 		$url = (string) \get_permalink( (int) $row->post_id );
 
 		$subscription = [
@@ -462,6 +486,7 @@ class AbilitiesController {
 			'url'             => $url,
 			'customer'        => $customer,
 			'product'         => $product,
+			'parent'          => $parent,
 			'activation_date' => $row->activation_date,
 			'expiration_date' => $row->expiration_date,
 			'cancel_date'     => $row->cancel_date,
