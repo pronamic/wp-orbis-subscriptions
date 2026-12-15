@@ -9,14 +9,14 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-15T13:18:31+00:00\n"
+"POT-Creation-Date: 2026-12-15T13:35:09+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orbis-subscriptions\n"
 
 #. Plugin Name of the plugin
 #: orbis-subscriptions.php:11
-#: classes/AbilitiesController.php:53
+#: classes/AbilitiesController.php:59
 msgid "Orbis Subscriptions"
 msgstr ""
 
@@ -215,44 +215,258 @@ msgstr ""
 msgid "Expire Rate"
 msgstr ""
 
-#: classes/AbilitiesController.php:54
+#: classes/AbilitiesController.php:60
 msgid "Abilities for working with Orbis subscriptions."
 msgstr ""
 
-#: classes/AbilitiesController.php:76
-msgid "Search subscriptions"
-msgstr ""
-
-#: classes/AbilitiesController.php:77
-msgid "Searches Orbis subscriptions by name, customer or product and returns the matching subscriptions with their customer, product, dates, comment count and latest comments. Use orbis/search-comments for the full comment history of a subscription."
-msgstr ""
-
 #: classes/AbilitiesController.php:85
-msgid "Search term, matched against the subscription name, the subscription title, the customer name and the product name."
+msgid "ID of the AI provider, for example \"anthropic\", \"openai\" or \"google\"."
 msgstr ""
 
-#: classes/AbilitiesController.php:89
-msgid "Limit the results to subscriptions of this customer, an Orbis contact ID (person or organization)."
+#: classes/AbilitiesController.php:90
+msgid "Name of the AI provider, for example \"Anthropic\", \"OpenAI\" or \"Google\"."
 msgstr ""
 
 #: classes/AbilitiesController.php:94
-msgid "Limit the results to subscriptions of this Orbis product ID."
+msgid "ID of the AI model, for example \"claude-opus-4-1\", \"gpt-5\" or \"gemini-2.5-pro\"."
 msgstr ""
 
 #: classes/AbilitiesController.php:99
+msgid "Name of the AI model, for example \"Claude Opus 4.1\", \"GPT-5\" or \"Gemini 2.5 Pro\"."
+msgstr ""
+
+#: classes/AbilitiesController.php:107
+msgid "Optional explanation of the change, for example the source of the data. It is added to the comment that documents the change on the subscription."
+msgstr ""
+
+#: classes/AbilitiesController.php:173
+msgid "Search subscriptions"
+msgstr ""
+
+#: classes/AbilitiesController.php:174
+msgid "Searches Orbis subscriptions by name, customer or product and returns the matching subscriptions with their customer, product, dates, comment count and latest comments. Use orbis/search-comments for the full comment history of a subscription."
+msgstr ""
+
+#: classes/AbilitiesController.php:182
+msgid "Search term, matched against the subscription name, the subscription title, the customer name and the product name."
+msgstr ""
+
+#: classes/AbilitiesController.php:186
+msgid "Limit the results to subscriptions of this customer, an Orbis contact ID (person or organization)."
+msgstr ""
+
+#: classes/AbilitiesController.php:191
+msgid "Limit the results to subscriptions of this Orbis product ID."
+msgstr ""
+
+#: classes/AbilitiesController.php:196
+msgid "Limit the results to the child subscriptions of this parent subscription, the post ID of the parent subscription."
+msgstr ""
+
+#: classes/AbilitiesController.php:201
 msgid "Limit the results to active subscriptions (not cancelled or not yet expired), cancelled subscriptions, or any subscription."
 msgstr ""
 
-#: classes/AbilitiesController.php:105
+#: classes/AbilitiesController.php:207
 msgid "Number of latest comments to include per subscription. Use orbis/search-comments for the full comment history."
 msgstr ""
 
-#: classes/AbilitiesController.php:112
+#: classes/AbilitiesController.php:214
 msgid "Maximum number of subscriptions to return."
 msgstr ""
 
-#: classes/AbilitiesController.php:119
+#: classes/AbilitiesController.php:221
 msgid "Page of results to return."
+msgstr ""
+
+#: classes/AbilitiesController.php:256
+msgid "Create subscription"
+msgstr ""
+
+#: classes/AbilitiesController.php:257
+msgid "Creates an Orbis subscription for a customer and product, for example a parent subscription \"Google Workspace Business Starter - example.com\" for the licences of a domain. The title is \"{product} - {name}\". A comment on the subscription documents the creation. Only create a subscription when the user asked for it. AI assistants must always pass their AI provider and model in the ai input. Use orbis-subscriptions/set-parent to place subscriptions under a parent subscription."
+msgstr ""
+
+#: classes/AbilitiesController.php:265
+msgid "Orbis contact ID of the customer (person or organization), the customer.id in the orbis-subscriptions/search output."
+msgstr ""
+
+#: classes/AbilitiesController.php:270
+msgid "Orbis product ID, the product.id in the orbis-subscriptions/search output or the id in the orbis-products/search-products output."
+msgstr ""
+
+#: classes/AbilitiesController.php:275
+msgid "Name of the subscription, for example a domain name or an email address."
+msgstr ""
+
+#: classes/AbilitiesController.php:280
+msgid "Activation date in Y-m-d format. Defaults to today."
+msgstr ""
+
+#: classes/AbilitiesController.php:285
+msgid "Expiration or renewal date in Y-m-d format. For a parent subscription this is the renewal date at the supplier, for example at Google."
+msgstr ""
+
+#: classes/AbilitiesController.php:291
+msgid "The AI provider and model that created this subscription. AI assistants must always provide this, with the exact provider and model they run on."
+msgstr ""
+
+#: classes/AbilitiesController.php:318
+msgid "Set parent subscription"
+msgstr ""
+
+#: classes/AbilitiesController.php:319
+msgid "Places one or more subscriptions under a parent subscription, or removes them from their parent with parent_post_id 0. For example the licences of a Google Workspace domain under one parent subscription. Child subscriptions take over the expiration date of the parent and are billed pro rata up to it, so they align with the renewal date of the parent. The parent and the children must have the same customer and product, and the parent cannot have a parent itself. All subscriptions are validated before any change is made, so either all or none are changed. A comment on each subscription documents the change. AI assistants must always pass their AI provider and model in the ai input."
+msgstr ""
+
+#: classes/AbilitiesController.php:327
+msgid "Post ID of the parent subscription, the post_id in the orbis-subscriptions/search output. Use 0 to remove the subscriptions from their parent."
+msgstr ""
+
+#: classes/AbilitiesController.php:332
+msgid "Post IDs of the subscriptions to place under the parent subscription."
+msgstr ""
+
+#: classes/AbilitiesController.php:343
+msgid "The AI provider and model that made this change. AI assistants must always provide this, with the exact provider and model they run on."
+msgstr ""
+
+#. translators: %d: Orbis contact ID.
+#: classes/AbilitiesController.php:686
+#, php-format
+msgid "Customer with Orbis contact ID %d not found."
+msgstr ""
+
+#. translators: %d: Orbis product ID.
+#: classes/AbilitiesController.php:700
+#, php-format
+msgid "Product with Orbis product ID %d not found."
+msgstr ""
+
+#: classes/AbilitiesController.php:708
+msgid "The name is required."
+msgstr ""
+
+#: classes/AbilitiesController.php:726
+msgid "The expiration date cannot be before the activation date."
+msgstr ""
+
+#. translators: %d: post ID.
+#: classes/AbilitiesController.php:768
+#, php-format
+msgid "The subscription post %d was created, but not saved in the subscriptions table."
+msgstr ""
+
+#. translators: 1: activation date, 2: expiration date.
+#: classes/AbilitiesController.php:777
+#, php-format
+msgid "Subscription created with activation date %1$s and expiration date %2$s."
+msgstr ""
+
+#: classes/AbilitiesController.php:817
+msgid "No subscriptions to change."
+msgstr ""
+
+#. translators: %d: post ID.
+#: classes/AbilitiesController.php:829
+#, php-format
+msgid "Parent subscription with post ID %d not found."
+msgstr ""
+
+#. translators: %s: subscription title.
+#: classes/AbilitiesController.php:838
+#, php-format
+msgid "The subscription \"%s\" has a parent subscription itself and cannot be a parent subscription."
+msgstr ""
+
+#: classes/AbilitiesController.php:844
+msgid "A subscription cannot be its own parent subscription."
+msgstr ""
+
+#: classes/AbilitiesController.php:848
+msgid "You are not allowed to edit the parent subscription."
+msgstr ""
+
+#. translators: %d: post ID.
+#: classes/AbilitiesController.php:861
+#, php-format
+msgid "Subscription with post ID %d not found. No subscriptions were changed."
+msgstr ""
+
+#. translators: %s: subscription title.
+#: classes/AbilitiesController.php:870
+#, php-format
+msgid "You are not allowed to edit the subscription \"%s\". No subscriptions were changed."
+msgstr ""
+
+#. translators: 1: subscription title, 2: parent subscription title.
+#: classes/AbilitiesController.php:880
+#, php-format
+msgid "The subscription \"%1$s\" does not have the same customer and product as the parent subscription \"%2$s\". No subscriptions were changed."
+msgstr ""
+
+#. translators: %s: subscription title.
+#: classes/AbilitiesController.php:889
+#, php-format
+msgid "The subscription \"%s\" has child subscriptions itself and cannot be placed under a parent subscription. No subscriptions were changed."
+msgstr ""
+
+#. translators: %s: subscription title.
+#: classes/AbilitiesController.php:923
+#, php-format
+msgid "The parent of the subscription \"%s\" could not be changed."
+msgstr ""
+
+#. translators: 1: parent subscription title, 2: parent subscription post ID.
+#: classes/AbilitiesController.php:965
+#, php-format
+msgid "Placed under the parent subscription \"%1$s\" (post ID %2$d)."
+msgstr ""
+
+#. translators: 1: previous parent subscription title, 2: previous parent subscription post ID.
+#: classes/AbilitiesController.php:974
+#, php-format
+msgid "Removed from the parent subscription \"%1$s\" (post ID %2$d)."
+msgstr ""
+
+#. translators: 1: old expiration date, 2: new expiration date.
+#: classes/AbilitiesController.php:986
+#, php-format
+msgid "Expiration date changed from %1$s to %2$s, the expiration date of the parent subscription."
+msgstr ""
+
+#. translators: %s: expiration date.
+#: classes/AbilitiesController.php:993
+#, php-format
+msgid "Expiration date %s unchanged, because the subscription is cancelled or ended."
+msgstr ""
+
+#. translators: 1: start date, 2: end date (inclusive), 3: quantity.
+#: classes/AbilitiesController.php:1001
+#, php-format
+msgid "Next invoice: %1$s to %2$s, quantity %3$s (pro rata up to the expiration date of the parent subscription)."
+msgstr ""
+
+#. translators: %s: comma-separated list of subscription names.
+#: classes/AbilitiesController.php:1035
+#, php-format
+msgid "Child subscriptions added: %s."
+msgstr ""
+
+#. translators: %s: comma-separated list of subscription names.
+#: classes/AbilitiesController.php:1037
+#, php-format
+msgid "Child subscriptions removed: %s."
+msgstr ""
+
+#. translators: %s: input name.
+#: classes/AbilitiesController.php:1064
+#, php-format
+msgid "The %s must be a date in Y-m-d format."
+msgstr ""
+
+#: classes/AbilitiesController.php:1106
+msgid "The AI provider and model are required: pass the provider_id and model_id of the exact AI provider and model you run on in the ai input."
 msgstr ""
 
 #: classes/AdminController.php:70
