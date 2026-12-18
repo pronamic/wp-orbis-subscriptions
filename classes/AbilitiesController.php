@@ -21,6 +21,19 @@ use WP_Error;
  */
 class AbilitiesController {
 	/**
+	 * Construct abilities controller.
+	 *
+	 * @param Canceller $canceller Canceller.
+	 */
+	public function __construct(
+		/**
+		 * Canceller.
+		 */
+		private readonly Canceller $canceller
+	) {
+	}
+
+	/**
 	 * Setup.
 	 *
 	 * @return void
@@ -43,6 +56,8 @@ class AbilitiesController {
 		$tools[] = 'orbis-subscriptions/search';
 		$tools[] = 'orbis-subscriptions/create';
 		$tools[] = 'orbis-subscriptions/set-parent';
+		$tools[] = 'orbis-subscriptions/cancel';
+		$tools[] = 'orbis-subscriptions/uncancel';
 
 		return $tools;
 	}
@@ -385,6 +400,113 @@ class AbilitiesController {
 				],
 			]
 		);
+
+		$cancel_output_schema = [
+			'type'       => 'object',
+			'properties' => [
+				'changed'      => [
+					'type'        => 'boolean',
+					'description' => \__( 'Whether the subscription changed. False when the subscription already had the requested state.', 'orbis-subscriptions' ),
+				],
+				'subscription' => $subscription_schema,
+				'children'     => [
+					'type'        => 'array',
+					'description' => \__( 'Child subscriptions that were changed together with the parent subscription.', 'orbis-subscriptions' ),
+					'items'       => $subscription_schema,
+				],
+			],
+		];
+
+		\wp_register_ability(
+			'orbis-subscriptions/cancel',
+			[
+				'label'               => \__( 'Cancel subscription', 'orbis-subscriptions' ),
+				'description'         => \__( 'Cancels an Orbis subscription, for example when the customer cancelled it by email. The subscription is not deleted: it stays active up to the expiration date and is not renewed after that. A subscription that is cancelled less than 1 month before the expiration date is renewed once more, final_expiration_date in the output is the date the subscription ends. Cancelling a parent subscription also cancels its active child subscriptions. Cancelling a subscription that is already cancelled changes nothing. A comment on each subscription documents the cancellation, put the reason in the explanation. Only cancel a subscription when the user asked for it. AI assistants must always pass their AI provider and model in the ai input. Use orbis-subscriptions/uncancel to withdraw a cancellation.', 'orbis-subscriptions' ),
+				'category'            => 'orbis-subscriptions',
+				'input_schema'        => [
+					'type'                 => 'object',
+					'required'             => [ 'post_id', 'ai' ],
+					'properties'           => [
+						'post_id'     => [
+							'type'        => 'integer',
+							'description' => \__( 'Post ID of the subscription, the post_id in the orbis-subscriptions/search output.', 'orbis-subscriptions' ),
+							'minimum'     => 1,
+						],
+						'cancel_date' => [
+							'type'        => 'string',
+							'description' => \__( 'Date the customer cancelled the subscription in Y-m-d format, for example the date of the email of the customer. Defaults to today, cannot be in the future.', 'orbis-subscriptions' ),
+							'pattern'     => $date_pattern,
+						],
+						'explanation' => [
+							...$explanation_schema,
+							'description' => \__( 'Reason for the cancellation and its source, for example the email of the customer. It is added to the comment that documents the cancellation.', 'orbis-subscriptions' ),
+						],
+						'ai'          => [
+							...$ai_schema,
+							'description' => \__( 'The AI provider and model that made this change. AI assistants must always provide this, with the exact provider and model they run on.', 'orbis-subscriptions' ),
+						],
+					],
+					'additionalProperties' => false,
+				],
+				'output_schema'       => [
+					...$cancel_output_schema,
+					'properties' => [
+						...$cancel_output_schema['properties'],
+						'final_expiration_date' => [
+							'type'        => [ 'string', 'null' ],
+							'description' => \__( 'Date the subscription ends, in Y-m-d format. Null when unknown.', 'orbis-subscriptions' ),
+						],
+					],
+				],
+				'execute_callback'    => $this->cancel_subscription( ... ),
+				'permission_callback' => fn() => \current_user_can( 'edit_posts' ),
+				'meta'                => [
+					'show_in_rest' => true,
+					'annotations'  => [
+						'readonly'    => false,
+						'destructive' => false,
+						'idempotent'  => true,
+					],
+				],
+			]
+		);
+
+		\wp_register_ability(
+			'orbis-subscriptions/uncancel',
+			[
+				'label'               => \__( 'Withdraw subscription cancellation', 'orbis-subscriptions' ),
+				'description'         => \__( 'Withdraws the cancellation of an Orbis subscription, so it is renewed again. For a parent subscription the cancellation of the child subscriptions that were cancelled on the same date is withdrawn too. Withdrawing the cancellation of a subscription that is not cancelled changes nothing. A comment on each subscription documents the change. AI assistants must always pass their AI provider and model in the ai input.', 'orbis-subscriptions' ),
+				'category'            => 'orbis-subscriptions',
+				'input_schema'        => [
+					'type'                 => 'object',
+					'required'             => [ 'post_id', 'ai' ],
+					'properties'           => [
+						'post_id'     => [
+							'type'        => 'integer',
+							'description' => \__( 'Post ID of the subscription, the post_id in the orbis-subscriptions/search output.', 'orbis-subscriptions' ),
+							'minimum'     => 1,
+						],
+						'explanation' => $explanation_schema,
+						'ai'          => [
+							...$ai_schema,
+							'description' => \__( 'The AI provider and model that made this change. AI assistants must always provide this, with the exact provider and model they run on.', 'orbis-subscriptions' ),
+						],
+					],
+					'additionalProperties' => false,
+				],
+				'output_schema'       => $cancel_output_schema,
+				'execute_callback'    => $this->uncancel_subscription( ... ),
+				'permission_callback' => fn() => \current_user_can( 'edit_posts' ),
+				'meta'                => [
+					'show_in_rest' => true,
+					'annotations'  => [
+						'readonly'    => false,
+						'destructive' => false,
+						'idempotent'  => true,
+					],
+				],
+			]
+		);
 	}
 
 	/**
@@ -598,64 +720,6 @@ class AbilitiesController {
 	}
 
 	/**
-	 * Get the subscription data needed to change a subscription.
-	 *
-	 * @param int $post_id Post ID of the subscription.
-	 * @return object|null
-	 */
-	private function get_subscription_row( $post_id ) {
-		global $wpdb;
-
-		return $wpdb->get_row(
-			$wpdb->prepare(
-				<<<SQL
-				SELECT
-					subscription.id,
-					subscription.post_id,
-					subscription.customer_id,
-					subscription.product_id,
-					subscription.name,
-					subscription.activation_date,
-					subscription.expiration_date,
-					subscription.cancel_date,
-					subscription.billed_to,
-					post.post_parent,
-					post.post_title,
-					product.interval AS product_interval,
-					(
-						SELECT
-							COUNT( child_post.ID )
-						FROM
-							$wpdb->posts AS child_post
-						WHERE
-							child_post.post_parent = post.ID
-								AND
-							child_post.post_type = 'orbis_subscription'
-					) AS child_count
-				FROM
-					$wpdb->orbis_subscriptions AS subscription
-						INNER JOIN
-					$wpdb->posts AS post
-							ON subscription.post_id = post.ID
-						LEFT JOIN
-					$wpdb->orbis_products AS product
-							ON subscription.product_id = product.id
-				WHERE
-					subscription.post_id = %d
-						AND
-					post.post_type = 'orbis_subscription'
-						AND
-					post.post_status = 'publish'
-				LIMIT
-					1
-				;
-				SQL,
-				$post_id
-			)
-		);
-	}
-
-	/**
 	 * Create subscription.
 	 *
 	 * @param array $input Input.
@@ -769,7 +833,7 @@ class AbilitiesController {
 			);
 		}
 
-		$this->add_log_comment(
+		$this->canceller->add_log_comment(
 			$post_id,
 			$this->get_log_text(
 				\sprintf(
@@ -820,7 +884,7 @@ class AbilitiesController {
 		$parent = null;
 
 		if ( $parent_post_id > 0 ) {
-			$parent = $this->get_subscription_row( $parent_post_id );
+			$parent = $this->canceller->get_subscription_row( $parent_post_id );
 
 			if ( null === $parent ) {
 				return new WP_Error(
@@ -852,7 +916,7 @@ class AbilitiesController {
 		$rows = [];
 
 		foreach ( $post_ids as $post_id ) {
-			$row = $this->get_subscription_row( $post_id );
+			$row = $this->canceller->get_subscription_row( $post_id );
 
 			if ( null === $row ) {
 				return new WP_Error(
@@ -936,7 +1000,7 @@ class AbilitiesController {
 		$previous_parents = [];
 
 		foreach ( $rows as $row ) {
-			$after = $this->get_subscription_row( $row->post_id );
+			$after = $this->canceller->get_subscription_row( $row->post_id );
 
 			$previous_parent_post_id = (int) $row->post_parent;
 
@@ -1006,7 +1070,7 @@ class AbilitiesController {
 			}
 
 			if ( \count( $lines ) > 0 ) {
-				$this->add_log_comment( (int) $row->post_id, $this->get_log_text( \implode( "\n", $lines ), $input ), $comment_meta );
+				$this->canceller->add_log_comment( (int) $row->post_id, $this->get_log_text( \implode( "\n", $lines ), $input ), $comment_meta );
 			}
 
 			$results[] = [
@@ -1036,12 +1100,154 @@ class AbilitiesController {
 				/* translators: %s: comma-separated list of subscription names. */
 				: \sprintf( \__( 'Child subscriptions removed: %s.', 'orbis-subscriptions' ), $names );
 
-			$this->add_log_comment( (int) $comment_post_id, $this->get_log_text( $text, $input ), $comment_meta );
+			$this->canceller->add_log_comment( (int) $comment_post_id, $this->get_log_text( $text, $input ), $comment_meta );
 		}
 
 		return [
 			'parent'        => ( null === $parent ) ? null : $this->get_subscription( $parent_post_id ),
 			'subscriptions' => $results,
+		];
+	}
+
+	/**
+	 * Get the subscription to cancel or to withdraw the cancellation of.
+	 *
+	 * @param mixed $post_id Post ID.
+	 * @return object|WP_Error
+	 */
+	private function get_cancelable_subscription( $post_id ) {
+		$post_id = (int) $post_id;
+
+		$row = ( $post_id > 0 ) ? $this->canceller->get_subscription_row( $post_id ) : null;
+
+		if ( null === $row ) {
+			return new WP_Error(
+				'orbis_subscriptions_subscription_not_found',
+				/* translators: %d: post ID. */
+				\sprintf( \__( 'Subscription with post ID %d not found.', 'orbis-subscriptions' ), $post_id ),
+				[ 'status' => 404 ]
+			);
+		}
+
+		if ( ! \current_user_can( 'edit_post', $post_id ) ) {
+			return new WP_Error(
+				'orbis_subscriptions_cannot_edit',
+				/* translators: %s: subscription title. */
+				\sprintf( \__( 'You are not allowed to edit the subscription "%s".', 'orbis-subscriptions' ), $row->post_title ),
+				[ 'status' => 403 ]
+			);
+		}
+
+		return $row;
+	}
+
+	/**
+	 * Cancel subscription.
+	 *
+	 * @param array $input Input.
+	 * @return array|WP_Error
+	 */
+	public function cancel_subscription( $input = [] ) {
+		$input = (array) $input;
+
+		$comment_meta = $this->get_ability_meta( 'orbis-subscriptions/cancel', $input );
+
+		if ( $comment_meta instanceof WP_Error ) {
+			return $comment_meta;
+		}
+
+		$row = $this->get_cancelable_subscription( $input['post_id'] ?? 0 );
+
+		if ( $row instanceof WP_Error ) {
+			return $row;
+		}
+
+		$cancel_date = $this->parse_date( $input['cancel_date'] ?? \wp_date( 'Y-m-d' ), 'cancel_date' );
+
+		if ( $cancel_date instanceof WP_Error ) {
+			return $cancel_date;
+		}
+
+		$cancel_date = $cancel_date->format( 'Y-m-d' );
+
+		if ( $cancel_date > \wp_date( 'Y-m-d' ) ) {
+			return new WP_Error( 'orbis_subscriptions_future_cancel_date', \__( 'The cancel date cannot be in the future.', 'orbis-subscriptions' ), [ 'status' => 400 ] );
+		}
+
+		if ( null !== $row->cancel_date ) {
+			return [
+				'changed'               => false,
+				'subscription'          => $this->get_subscription( (int) $row->post_id ),
+				'children'              => [],
+				'final_expiration_date' => $this->canceller->get_final_expiration_date( $row, $row->cancel_date ),
+			];
+		}
+
+		$explanation = \is_string( $input['explanation'] ?? null ) ? \trim( \sanitize_textarea_field( $input['explanation'] ) ) : '';
+
+		$result = $this->canceller->cancel( (int) $row->post_id, $cancel_date, null, $comment_meta, $explanation );
+
+		if ( false === $result ) {
+			return new WP_Error(
+				'orbis_subscriptions_cancel_failed',
+				/* translators: %s: subscription title. */
+				\sprintf( \__( 'The subscription "%s" could not be cancelled.', 'orbis-subscriptions' ), $row->post_title )
+			);
+		}
+
+		return [
+			'changed'               => true,
+			'subscription'          => $this->get_subscription( (int) $row->post_id ),
+			'children'              => \array_values( \array_filter( \array_map( $this->get_subscription( ... ), $result['children'] ) ) ),
+			'final_expiration_date' => $result['final_expiration_date'],
+		];
+	}
+
+	/**
+	 * Withdraw the cancellation of a subscription.
+	 *
+	 * @param array $input Input.
+	 * @return array|WP_Error
+	 */
+	public function uncancel_subscription( $input = [] ) {
+		$input = (array) $input;
+
+		$comment_meta = $this->get_ability_meta( 'orbis-subscriptions/uncancel', $input );
+
+		if ( $comment_meta instanceof WP_Error ) {
+			return $comment_meta;
+		}
+
+		$row = $this->get_cancelable_subscription( $input['post_id'] ?? 0 );
+
+		if ( $row instanceof WP_Error ) {
+			return $row;
+		}
+
+		if ( null === $row->cancel_date ) {
+			return [
+				'changed'      => false,
+				'subscription' => $this->get_subscription( (int) $row->post_id ),
+				'children'     => [],
+			];
+		}
+
+		$explanation = \is_string( $input['explanation'] ?? null ) ? \trim( \sanitize_textarea_field( $input['explanation'] ) ) : '';
+
+		$result = $this->canceller->uncancel( (int) $row->post_id, null, $comment_meta, $explanation );
+
+		if ( false === $result ) {
+			return new WP_Error(
+				'orbis_subscriptions_uncancel_failed',
+				/* translators: %s: subscription title. */
+				\sprintf( \__( 'The cancellation of the subscription "%s" could not be withdrawn.', 'orbis-subscriptions' ), $row->post_title )
+			);
+		}
+
+		return [
+			'changed'      => true,
+			'subscription' => $this->get_subscription( (int) $row->post_id ),
+			'children'     => \array_values( \array_filter( \array_map( $this->get_subscription( ... ), $result['children'] ) ) ),
 		];
 	}
 
@@ -1126,37 +1332,6 @@ class AbilitiesController {
 		}
 
 		return $text . "\n\n" . $explanation;
-	}
-
-	/**
-	 * Add a comment that documents a change made through an ability.
-	 *
-	 * Uses `wp_insert_comment()`, because `wp_new_comment()` rejects identical
-	 * comments as duplicates. Log comments are added even when comments are closed.
-	 *
-	 * @param int                   $post_id      Post ID.
-	 * @param string                $content      Content.
-	 * @param array<string, string> $comment_meta Comment meta.
-	 * @return void
-	 */
-	private function add_log_comment( $post_id, $content, $comment_meta ) {
-		$user = \wp_get_current_user();
-
-		\wp_insert_comment(
-			\wp_slash(
-				[
-					'comment_post_ID'      => $post_id,
-					'comment_content'      => $content,
-					'comment_type'         => 'comment',
-					'comment_approved'     => 1,
-					'user_id'              => $user->ID,
-					'comment_author'       => $user->display_name,
-					'comment_author_email' => $user->user_email,
-					'comment_author_url'   => $user->user_url,
-					'comment_meta'         => $comment_meta,
-				]
-			)
-		);
 	}
 
 	/**

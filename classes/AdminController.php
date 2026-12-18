@@ -32,7 +32,6 @@ class AdminController {
 		// Actions
 		add_action( 'admin_menu', $this->admin_menu( ... ) );
 
-		add_action( 'save_post', $this->save_post( ... ) );
 
 		add_action( 'admin_enqueue_scripts', $this->admin_enqueue_scripts( ... ) );
 	}
@@ -100,51 +99,5 @@ class AdminController {
 	 */
 	public function page_billing() {
 		include __DIR__ . '/../admin/page-billing.php';
-	}
-
-	/**
-	 * Save post
-	 */
-	public function save_post( $post_id ) {
-		if ( filter_has_var( INPUT_POST, 'orbis_subscription_cancel' ) ) {
-			$nonce = filter_input( INPUT_POST, 'orbis_subscription_cancel_nonce', FILTER_SANITIZE_STRING );
-
-			if ( wp_verify_nonce( $nonce, 'orbis_subscription_cancel' ) ) {
-				global $wpdb;
-
-				$result = $wpdb->update(
-					$wpdb->orbis_subscriptions,
-					[ 'cancel_date' => current_time( 'mysql', true ) ],
-					[ 'post_id' => $post_id ],
-					[ '%s' ],
-					[ '%d' ]
-				);
-
-				// Comment
-				$user = wp_get_current_user();
-
-				$comment_content = sprintf(
-					__( "This subscription is just '%1\$s' by %2\$s.", 'orbis-subscriptions' ), //phpcs:ignore WordPress.WP.I18n.MissingTranslatorsComment
-					__( 'canceled', 'orbis-subscriptions' ),
-					$user->display_name
-				);
-
-				$content = wp_kses_post( filter_input( INPUT_POST, 'orbis_subscription_cancel_content', FILTER_UNSAFE_RAW ), wp_kses_allowed_html() );
-				if ( ! empty( $content ) ) {
-					$comment_content .= "\r\n\r\n";
-
-					$comment_content .= $content;
-				}
-
-				$data = [
-					'comment_post_ID' => $post_id,
-					'comment_content' => $comment_content,
-					'comment_author'  => 'Orbis',
-					'comment_type'    => 'orbis_comment',
-				];
-
-				wp_insert_comment( $data );
-			}
-		}
 	}
 }

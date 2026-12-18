@@ -38,7 +38,11 @@ class Plugin {
 		( new SubscribersExportController() )->setup();
 		( new TemplateController() )->setup();
 		( new QueryController() )->setup();
-		( new AbilitiesController() )->setup();
+
+		$canceller = new Canceller();
+
+		( new CommentFormController( $canceller ) )->setup();
+		( new AbilitiesController( $canceller ) )->setup();
 
 		add_action( 'init', $this->init( ... ) );
 

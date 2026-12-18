@@ -59,15 +59,6 @@ function orbis_subscriptions_add_meta_boxes() {
 		'normal',
 		'high'
 	);
-
-	add_meta_box(
-		'orbis_subscription_actions',
-		__( 'Subscription Actions', 'orbis-subscriptions' ),
-		'orbis_subscription_actions_meta_box',
-		'orbis_subscription',
-		'normal',
-		'default'
-	);
 }
 
 add_action( 'add_meta_boxes', 'orbis_subscriptions_add_meta_boxes' );
@@ -117,15 +108,6 @@ add_filter( 'posts_clauses', 'orbis_subscription_post_clauses', 10, 2 );
  */
 function orbis_subscription_details_meta_box( $post ) {
 	include __DIR__ . '/../admin/meta-box-subscription-details.php';
-}
-
-/**
- * Subscription actions meta box
- *
- * @param array $post
- */
-function orbis_subscription_actions_meta_box( $post ) {
-	include __DIR__ . '/../admin/meta-box-subscription-actions.php';
 }
 
 /**
