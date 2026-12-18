@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-18T09:22:35+00:00\n"
+"POT-Creation-Date: 2026-12-18T09:45:38+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orbis-subscriptions\n"
@@ -320,8 +320,8 @@ msgid "Post IDs of the subscriptions to place under the parent subscription."
 msgstr ""
 
 #: classes/AbilitiesController.php:358
-#: classes/AbilitiesController.php:460
-#: classes/AbilitiesController.php:517
+#: classes/AbilitiesController.php:474
+#: classes/AbilitiesController.php:531
 msgid "The AI provider and model that made this change. AI assistants must always provide this, with the exact provider and model they run on."
 msgstr ""
 
@@ -333,233 +333,247 @@ msgstr ""
 msgid "Child subscriptions that were changed together with the parent subscription."
 msgstr ""
 
-#: classes/AbilitiesController.php:423
+#: classes/AbilitiesController.php:419
+msgid "HAL links. comment is the web page (text/html) of the comment that documents the change on the subscription, show this link to the user."
+msgstr ""
+
+#: classes/AbilitiesController.php:437
 #: classes/CommentFormController.php:75
 msgid "Cancel subscription"
 msgstr ""
 
-#: classes/AbilitiesController.php:424
-msgid "Cancels an Orbis subscription after the customer cancelled it. It must always be possible to trace the cancellation back to the customer, so record its source: print the cancellation email of the customer, or the submission of the cancellation form, to PDF, upload it with orbis/upload-media or orbis/create-upload-link with post_id set to the post ID of the subscription, and pass its id in attachment_ids. Pass the person who cancelled in requested_by, the date of the email or form submission in cancel_date, and in the explanation how the cancellation was received, the reason and any other context, for example the website that moves to another agency or an agreement about the last invoice. The more context, the better. The subscription is not deleted: it stays active up to the expiration date and is not renewed after that. A subscription that is cancelled less than 1 month before the expiration date is renewed once more, final_expiration_date in the output is the date the subscription ends, tell the user this date. Cancelling a parent subscription also cancels its active child subscriptions. Cancelling a subscription that is already cancelled changes nothing. A comment on each subscription documents the cancellation with the source and the explanation. Only cancel a subscription when the user asked for it. AI assistants must always pass their AI provider and model in the ai input. Use orbis-subscriptions/uncancel to withdraw a cancellation."
+#: classes/AbilitiesController.php:438
+msgid "Cancels an Orbis subscription after the customer cancelled it. It must always be possible to trace the cancellation back to the customer, so record its source: print the cancellation email of the customer, or the submission of the cancellation form, to PDF, upload it with orbis/upload-media or orbis/create-upload-link with post_id set to the post ID of the subscription, and pass its id in attachment_ids. Pass the person who cancelled in requested_by, the date of the email or form submission in cancel_date, and in the explanation how the cancellation was received, the reason and any other context, for example the website that moves to another agency or an agreement about the last invoice. The more context, the better. The subscription is not deleted: it stays active up to the expiration date and is not renewed after that. A subscription that is cancelled less than 1 month before the expiration date is renewed once more, final_expiration_date in the output is the date the subscription ends, tell the user this date. Always show the user the link to the comment that documents the cancellation, _links.comment.href in the output, so they can check it in Orbis. Cancelling a parent subscription also cancels its active child subscriptions. Cancelling a subscription that is already cancelled changes nothing. A comment on each subscription documents the cancellation with the source and the explanation. Only cancel a subscription when the user asked for it. AI assistants must always pass their AI provider and model in the ai input. Use orbis-subscriptions/uncancel to withdraw a cancellation."
 msgstr ""
 
-#: classes/AbilitiesController.php:432
-#: classes/AbilitiesController.php:511
+#: classes/AbilitiesController.php:446
+#: classes/AbilitiesController.php:525
 msgid "Post ID of the subscription, the post_id in the orbis-subscriptions/search output."
 msgstr ""
 
-#: classes/AbilitiesController.php:437
+#: classes/AbilitiesController.php:451
 msgid "Person at the customer who cancelled the subscription, with name and email address, for example \"Jan Jansen <jan@example.com>\"."
 msgstr ""
 
-#: classes/AbilitiesController.php:441
+#: classes/AbilitiesController.php:455
 msgid "Attachment IDs of the cancellation of the customer in the media library, for example the cancellation email or the submission of the cancellation form printed to PDF. Upload the file first with orbis/upload-media or orbis/create-upload-link. Files that are not attached to a post yet are attached to the subscription."
 msgstr ""
 
-#: classes/AbilitiesController.php:450
+#: classes/AbilitiesController.php:464
 msgid "Date the customer cancelled the subscription in Y-m-d format, for example the date of the email of the customer. Defaults to today, cannot be in the future."
 msgstr ""
 
-#: classes/AbilitiesController.php:455
+#: classes/AbilitiesController.php:469
 msgid "How the cancellation was received, for example \"Cancelled by email of 12 December 2026\", the reason and any other context. It is added to the comment that documents the cancellation."
 msgstr ""
 
-#: classes/AbilitiesController.php:471
+#: classes/AbilitiesController.php:485
 msgid "Date the subscription ends, in Y-m-d format. Null when unknown."
 msgstr ""
 
-#: classes/AbilitiesController.php:502
+#: classes/AbilitiesController.php:516
 msgid "Withdraw subscription cancellation"
 msgstr ""
 
-#: classes/AbilitiesController.php:503
-msgid "Withdraws the cancellation of an Orbis subscription, so it is renewed again. For a parent subscription the cancellation of the child subscriptions that were cancelled on the same date is withdrawn too. Withdrawing the cancellation of a subscription that is not cancelled changes nothing. A comment on each subscription documents the change. AI assistants must always pass their AI provider and model in the ai input."
+#: classes/AbilitiesController.php:517
+msgid "Withdraws the cancellation of an Orbis subscription, so it is renewed again. For a parent subscription the cancellation of the child subscriptions that were cancelled on the same date is withdrawn too. Withdrawing the cancellation of a subscription that is not cancelled changes nothing. A comment on each subscription documents the change. Always show the user the link to the comment that documents the withdrawal, _links.comment.href in the output, so they can check it in Orbis. AI assistants must always pass their AI provider and model in the ai input."
 msgstr ""
 
 #. translators: %d: Orbis contact ID.
-#: classes/AbilitiesController.php:775
+#: classes/AbilitiesController.php:789
 #, php-format
 msgid "Customer with Orbis contact ID %d not found."
 msgstr ""
 
 #. translators: %d: Orbis product ID.
-#: classes/AbilitiesController.php:789
+#: classes/AbilitiesController.php:803
 #, php-format
 msgid "Product with Orbis product ID %d not found."
 msgstr ""
 
-#: classes/AbilitiesController.php:797
+#: classes/AbilitiesController.php:811
 msgid "The name is required."
 msgstr ""
 
-#: classes/AbilitiesController.php:815
+#: classes/AbilitiesController.php:829
 msgid "The expiration date cannot be before the activation date."
 msgstr ""
 
 #. translators: %d: post ID.
-#: classes/AbilitiesController.php:857
+#: classes/AbilitiesController.php:871
 #, php-format
 msgid "The subscription post %d was created, but not saved in the subscriptions table."
 msgstr ""
 
 #. translators: 1: activation date, 2: expiration date.
-#: classes/AbilitiesController.php:866
+#: classes/AbilitiesController.php:880
 #, php-format
 msgid "Subscription created with activation date %1$s and expiration date %2$s."
 msgstr ""
 
-#: classes/AbilitiesController.php:906
+#: classes/AbilitiesController.php:920
 msgid "No subscriptions to change."
 msgstr ""
 
 #. translators: %d: post ID.
-#: classes/AbilitiesController.php:918
+#: classes/AbilitiesController.php:932
 #, php-format
 msgid "Parent subscription with post ID %d not found."
 msgstr ""
 
 #. translators: %s: subscription title.
-#: classes/AbilitiesController.php:927
+#: classes/AbilitiesController.php:941
 #, php-format
 msgid "The subscription \"%s\" has a parent subscription itself and cannot be a parent subscription."
 msgstr ""
 
-#: classes/AbilitiesController.php:933
+#: classes/AbilitiesController.php:947
 msgid "A subscription cannot be its own parent subscription."
 msgstr ""
 
-#: classes/AbilitiesController.php:937
+#: classes/AbilitiesController.php:951
 msgid "You are not allowed to edit the parent subscription."
 msgstr ""
 
 #. translators: %d: post ID.
-#: classes/AbilitiesController.php:950
+#: classes/AbilitiesController.php:964
 #, php-format
 msgid "Subscription with post ID %d not found. No subscriptions were changed."
 msgstr ""
 
 #. translators: %s: subscription title.
-#: classes/AbilitiesController.php:959
+#: classes/AbilitiesController.php:973
 #, php-format
 msgid "You are not allowed to edit the subscription \"%s\". No subscriptions were changed."
 msgstr ""
 
 #. translators: 1: subscription title, 2: parent subscription title.
-#: classes/AbilitiesController.php:969
+#: classes/AbilitiesController.php:983
 #, php-format
 msgid "The subscription \"%1$s\" does not have the same customer and product as the parent subscription \"%2$s\". No subscriptions were changed."
 msgstr ""
 
 #. translators: %s: subscription title.
-#: classes/AbilitiesController.php:978
+#: classes/AbilitiesController.php:992
 #, php-format
 msgid "The subscription \"%s\" has child subscriptions itself and cannot be placed under a parent subscription. No subscriptions were changed."
 msgstr ""
 
 #. translators: %s: subscription title.
-#: classes/AbilitiesController.php:1012
+#: classes/AbilitiesController.php:1026
 #, php-format
 msgid "The parent of the subscription \"%s\" could not be changed."
 msgstr ""
 
 #. translators: 1: parent subscription title, 2: parent subscription post ID.
-#: classes/AbilitiesController.php:1054
+#: classes/AbilitiesController.php:1068
 #, php-format
 msgid "Placed under the parent subscription \"%1$s\" (post ID %2$d)."
 msgstr ""
 
 #. translators: 1: previous parent subscription title, 2: previous parent subscription post ID.
-#: classes/AbilitiesController.php:1063
+#: classes/AbilitiesController.php:1077
 #, php-format
 msgid "Removed from the parent subscription \"%1$s\" (post ID %2$d)."
 msgstr ""
 
 #. translators: 1: old expiration date, 2: new expiration date.
-#: classes/AbilitiesController.php:1075
+#: classes/AbilitiesController.php:1089
 #, php-format
 msgid "Expiration date changed from %1$s to %2$s, the expiration date of the parent subscription."
 msgstr ""
 
 #. translators: %s: expiration date.
-#: classes/AbilitiesController.php:1082
+#: classes/AbilitiesController.php:1096
 #, php-format
 msgid "Expiration date %s unchanged, because the subscription is cancelled or ended."
 msgstr ""
 
 #. translators: 1: start date, 2: end date (inclusive), 3: quantity.
-#: classes/AbilitiesController.php:1090
+#: classes/AbilitiesController.php:1104
 #, php-format
 msgid "Next invoice: %1$s to %2$s, quantity %3$s (pro rata up to the expiration date of the parent subscription)."
 msgstr ""
 
 #. translators: %s: comma-separated list of subscription names.
-#: classes/AbilitiesController.php:1124
+#: classes/AbilitiesController.php:1138
 #, php-format
 msgid "Child subscriptions added: %s."
 msgstr ""
 
 #. translators: %s: comma-separated list of subscription names.
-#: classes/AbilitiesController.php:1126
+#: classes/AbilitiesController.php:1140
 #, php-format
 msgid "Child subscriptions removed: %s."
 msgstr ""
 
 #. translators: %d: post ID.
-#: classes/AbilitiesController.php:1152
+#: classes/AbilitiesController.php:1166
 #, php-format
 msgid "Subscription with post ID %d not found."
 msgstr ""
 
 #. translators: %s: subscription title.
-#: classes/AbilitiesController.php:1161
+#: classes/AbilitiesController.php:1175
 #, php-format
 msgid "You are not allowed to edit the subscription \"%s\"."
 msgstr ""
 
-#: classes/AbilitiesController.php:1199
+#: classes/AbilitiesController.php:1213
 msgid "The cancel date cannot be in the future."
 msgstr ""
 
-#: classes/AbilitiesController.php:1217
+#: classes/AbilitiesController.php:1225
+#: classes/AbilitiesController.php:1297
+msgid "Comment that documents the cancellation"
+msgstr ""
+
+#: classes/AbilitiesController.php:1235
 msgid "The explanation is required: describe how the cancellation was received, the reason and any other context."
 msgstr ""
 
 #. translators: %s: person at the customer who cancelled the subscription.
-#: classes/AbilitiesController.php:1234
+#: classes/AbilitiesController.php:1252
 #, php-format
 msgid "Cancelled by: %s"
 msgstr ""
 
 #. translators: 1: attachment title, 2: attachment URL.
-#: classes/AbilitiesController.php:1241
+#: classes/AbilitiesController.php:1259
 #, php-format
 msgid "Cancellation of the customer: %1$s %2$s"
 msgstr ""
 
 #. translators: %s: subscription title.
-#: classes/AbilitiesController.php:1256
+#: classes/AbilitiesController.php:1274
 #, php-format
 msgid "The subscription \"%s\" could not be cancelled."
 msgstr ""
 
 #. translators: %d: attachment ID.
-#: classes/AbilitiesController.php:1296
+#: classes/AbilitiesController.php:1318
 #, php-format
 msgid "Attachment with ID %d not found. Upload the file first with orbis/upload-media or orbis/create-upload-link."
 msgstr ""
 
+#: classes/AbilitiesController.php:1361
+#: classes/AbilitiesController.php:1384
+msgid "Comment that documents the withdrawal of the cancellation"
+msgstr ""
+
 #. translators: %s: subscription title.
-#: classes/AbilitiesController.php:1348
+#: classes/AbilitiesController.php:1374
 #, php-format
 msgid "The cancellation of the subscription \"%s\" could not be withdrawn."
 msgstr ""
 
 #. translators: %s: input name.
-#: classes/AbilitiesController.php:1375
+#: classes/AbilitiesController.php:1427
 #, php-format
 msgid "The %s must be a date in Y-m-d format."
 msgstr ""
 
-#: classes/AbilitiesController.php:1417
+#: classes/AbilitiesController.php:1469
 msgid "The AI provider and model are required: pass the provider_id and model_id of the exact AI provider and model you run on in the ai input."
 msgstr ""
 
@@ -585,24 +599,24 @@ msgstr ""
 msgid "Cancelled together with the parent subscription \"%s\"."
 msgstr ""
 
-#: classes/Canceller.php:281
+#: classes/Canceller.php:282
 msgid "Subscription cancellation withdrawn."
 msgstr ""
 
 #. translators: %s: parent subscription title.
-#: classes/Canceller.php:294
+#: classes/Canceller.php:295
 #, php-format
 msgid "Cancellation withdrawn together with the parent subscription \"%s\"."
 msgstr ""
 
 #. translators: %s: cancel date.
-#: classes/Canceller.php:319
+#: classes/Canceller.php:345
 #, php-format
 msgid "Subscription cancelled as of %s."
 msgstr ""
 
 #. translators: 1: cancel date, 2: expiration date.
-#: classes/Canceller.php:326
+#: classes/Canceller.php:352
 #, php-format
 msgid "Subscription cancelled as of %1$s, it ends on %2$s and will not be renewed after that."
 msgstr ""

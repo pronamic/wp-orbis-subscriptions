@@ -414,6 +414,20 @@ class AbilitiesController {
 					'description' => \__( 'Child subscriptions that were changed together with the parent subscription.', 'orbis-subscriptions' ),
 					'items'       => $subscription_schema,
 				],
+				'_links'       => [
+					'type'        => 'object',
+					'description' => \__( 'HAL links. comment is the web page (text/html) of the comment that documents the change on the subscription, show this link to the user.', 'orbis-subscriptions' ),
+					'properties'  => [
+						'comment' => [
+							'type'       => 'object',
+							'properties' => [
+								'href'  => [ 'type' => 'string' ],
+								'type'  => [ 'type' => 'string' ],
+								'title' => [ 'type' => 'string' ],
+							],
+						],
+					],
+				],
 			],
 		];
 
@@ -421,7 +435,7 @@ class AbilitiesController {
 			'orbis-subscriptions/cancel',
 			[
 				'label'               => \__( 'Cancel subscription', 'orbis-subscriptions' ),
-				'description'         => \__( 'Cancels an Orbis subscription after the customer cancelled it. It must always be possible to trace the cancellation back to the customer, so record its source: print the cancellation email of the customer, or the submission of the cancellation form, to PDF, upload it with orbis/upload-media or orbis/create-upload-link with post_id set to the post ID of the subscription, and pass its id in attachment_ids. Pass the person who cancelled in requested_by, the date of the email or form submission in cancel_date, and in the explanation how the cancellation was received, the reason and any other context, for example the website that moves to another agency or an agreement about the last invoice. The more context, the better. The subscription is not deleted: it stays active up to the expiration date and is not renewed after that. A subscription that is cancelled less than 1 month before the expiration date is renewed once more, final_expiration_date in the output is the date the subscription ends, tell the user this date. Cancelling a parent subscription also cancels its active child subscriptions. Cancelling a subscription that is already cancelled changes nothing. A comment on each subscription documents the cancellation with the source and the explanation. Only cancel a subscription when the user asked for it. AI assistants must always pass their AI provider and model in the ai input. Use orbis-subscriptions/uncancel to withdraw a cancellation.', 'orbis-subscriptions' ),
+				'description'         => \__( 'Cancels an Orbis subscription after the customer cancelled it. It must always be possible to trace the cancellation back to the customer, so record its source: print the cancellation email of the customer, or the submission of the cancellation form, to PDF, upload it with orbis/upload-media or orbis/create-upload-link with post_id set to the post ID of the subscription, and pass its id in attachment_ids. Pass the person who cancelled in requested_by, the date of the email or form submission in cancel_date, and in the explanation how the cancellation was received, the reason and any other context, for example the website that moves to another agency or an agreement about the last invoice. The more context, the better. The subscription is not deleted: it stays active up to the expiration date and is not renewed after that. A subscription that is cancelled less than 1 month before the expiration date is renewed once more, final_expiration_date in the output is the date the subscription ends, tell the user this date. Always show the user the link to the comment that documents the cancellation, _links.comment.href in the output, so they can check it in Orbis. Cancelling a parent subscription also cancels its active child subscriptions. Cancelling a subscription that is already cancelled changes nothing. A comment on each subscription documents the cancellation with the source and the explanation. Only cancel a subscription when the user asked for it. AI assistants must always pass their AI provider and model in the ai input. Use orbis-subscriptions/uncancel to withdraw a cancellation.', 'orbis-subscriptions' ),
 				'category'            => 'orbis-subscriptions',
 				'input_schema'        => [
 					'type'                 => 'object',
@@ -500,7 +514,7 @@ class AbilitiesController {
 			'orbis-subscriptions/uncancel',
 			[
 				'label'               => \__( 'Withdraw subscription cancellation', 'orbis-subscriptions' ),
-				'description'         => \__( 'Withdraws the cancellation of an Orbis subscription, so it is renewed again. For a parent subscription the cancellation of the child subscriptions that were cancelled on the same date is withdrawn too. Withdrawing the cancellation of a subscription that is not cancelled changes nothing. A comment on each subscription documents the change. AI assistants must always pass their AI provider and model in the ai input.', 'orbis-subscriptions' ),
+				'description'         => \__( 'Withdraws the cancellation of an Orbis subscription, so it is renewed again. For a parent subscription the cancellation of the child subscriptions that were cancelled on the same date is withdrawn too. Withdrawing the cancellation of a subscription that is not cancelled changes nothing. A comment on each subscription documents the change. Always show the user the link to the comment that documents the withdrawal, _links.comment.href in the output, so they can check it in Orbis. AI assistants must always pass their AI provider and model in the ai input.', 'orbis-subscriptions' ),
 				'category'            => 'orbis-subscriptions',
 				'input_schema'        => [
 					'type'                 => 'object',
@@ -1206,6 +1220,10 @@ class AbilitiesController {
 				'children'              => [],
 				'final_expiration_date' => $this->canceller->get_final_expiration_date( $row, $row->cancel_date ),
 				'attachments'           => [],
+				'_links'                => $this->get_comment_links(
+					$this->canceller->get_event_comment_id( (int) $row->post_id, 'cancelled' ),
+					\__( 'Comment that documents the cancellation', 'orbis-subscriptions' )
+				),
 			];
 		}
 
@@ -1274,6 +1292,10 @@ class AbilitiesController {
 			'children'              => \array_values( \array_filter( \array_map( $this->get_subscription( ... ), $result['children'] ) ) ),
 			'final_expiration_date' => $result['final_expiration_date'],
 			'attachments'           => $attachments,
+			'_links'                => $this->get_comment_links(
+				$result['comment_id'],
+				\__( 'Comment that documents the cancellation', 'orbis-subscriptions' )
+			),
 		];
 	}
 
@@ -1334,6 +1356,10 @@ class AbilitiesController {
 				'changed'      => false,
 				'subscription' => $this->get_subscription( (int) $row->post_id ),
 				'children'     => [],
+				'_links'       => $this->get_comment_links(
+					$this->canceller->get_event_comment_id( (int) $row->post_id, 'uncancelled' ),
+					\__( 'Comment that documents the withdrawal of the cancellation', 'orbis-subscriptions' )
+				),
 			];
 		}
 
@@ -1353,7 +1379,33 @@ class AbilitiesController {
 			'changed'      => true,
 			'subscription' => $this->get_subscription( (int) $row->post_id ),
 			'children'     => \array_values( \array_filter( \array_map( $this->get_subscription( ... ), $result['children'] ) ) ),
+			'_links'       => $this->get_comment_links(
+				$result['comment_id'],
+				\__( 'Comment that documents the withdrawal of the cancellation', 'orbis-subscriptions' )
+			),
 		];
+	}
+
+	/**
+	 * Get the HAL links to the web page of a comment that documents a change.
+	 *
+	 * @link https://datatracker.ietf.org/doc/html/draft-kelly-json-hal
+	 * @param int|null $comment_id Comment ID.
+	 * @param string   $title      Link title.
+	 * @return object Links, an empty object if there is no comment.
+	 */
+	private function get_comment_links( $comment_id, $title ) {
+		$links = [];
+
+		if ( null !== $comment_id ) {
+			$links['comment'] = [
+				'href'  => \get_comment_link( $comment_id ),
+				'type'  => 'text/html',
+				'title' => $title,
+			];
+		}
+
+		return (object) $links;
 	}
 
 	/**

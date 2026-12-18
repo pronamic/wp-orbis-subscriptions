@@ -194,7 +194,7 @@ class Canceller {
 	 * @param int|null              $comment_id   ID of the comment to log the cancellation on, a new comment is added if null.
 	 * @param array<string, string> $comment_meta Extra meta for new log comments.
 	 * @param string                $note         Extra text for new log comments, for example the reason.
-	 * @return array{final_expiration_date: string|null, children: int[]}|false Result, or false if the subscription could not be cancelled.
+	 * @return array{final_expiration_date: string|null, comment_id: int|null, children: int[]}|false Result, or false if the subscription could not be cancelled.
 	 */
 	public function cancel( $post_id, $cancel_date, $comment_id = null, $comment_meta = [], $note = '' ) {
 		$row = $this->get_subscription_row( $post_id );
@@ -207,7 +207,7 @@ class Canceller {
 
 		$final_expiration_date = $this->get_final_expiration_date( $row, $cancel_date );
 
-		$this->log_event(
+		$comment_id = $this->log_event(
 			$post_id,
 			'cancelled',
 			$cancel_date,
@@ -249,6 +249,7 @@ class Canceller {
 
 		return [
 			'final_expiration_date' => $final_expiration_date,
+			'comment_id'            => $comment_id,
 			'children'              => $child_post_ids,
 		];
 	}
@@ -260,7 +261,7 @@ class Canceller {
 	 * @param int|null              $comment_id   ID of the comment to log the withdrawal on, a new comment is added if null.
 	 * @param array<string, string> $comment_meta Extra meta for new log comments.
 	 * @param string                $note         Extra text for new log comments, for example the reason.
-	 * @return array{children: int[]}|false Result, or false if the cancellation could not be withdrawn.
+	 * @return array{comment_id: int|null, children: int[]}|false Result, or false if the cancellation could not be withdrawn.
 	 */
 	public function uncancel( $post_id, $comment_id = null, $comment_meta = [], $note = '' ) {
 		$row = $this->get_subscription_row( $post_id );
@@ -271,7 +272,7 @@ class Canceller {
 
 		$children = ( 0 === (int) $row->post_parent ) ? $this->get_child_subscriptions( $post_id, $row->cancel_date ) : [];
 
-		$this->log_event(
+		$comment_id = $this->log_event(
 			$post_id,
 			'uncancelled',
 			null,
@@ -301,8 +302,33 @@ class Canceller {
 		}
 
 		return [
-			'children' => $child_post_ids,
+			'comment_id' => $comment_id,
+			'children'   => $child_post_ids,
 		];
+	}
+
+	/**
+	 * Get the ID of the latest comment that logs the specified event on a subscription.
+	 *
+	 * @param int    $post_id Post ID of the subscription.
+	 * @param string $event   Event, `cancelled` or `uncancelled`.
+	 * @return int|null Comment ID, or null if there is no such comment.
+	 */
+	public function get_event_comment_id( $post_id, $event ) {
+		$comment_ids = \get_comments(
+			[
+				'post_id'    => $post_id,
+				'status'     => 'approve',
+				'meta_key'   => '_orbis_subscription_event',
+				'meta_value' => $event,
+				'orderby'    => [ 'comment_date_gmt', 'comment_ID' ],
+				'order'      => 'DESC',
+				'number'     => 1,
+				'fields'     => 'ids',
+			]
+		);
+
+		return ( \count( $comment_ids ) > 0 ) ? (int) $comment_ids[0] : null;
 	}
 
 	/**
