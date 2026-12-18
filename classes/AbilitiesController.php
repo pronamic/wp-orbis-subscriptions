@@ -421,27 +421,41 @@ class AbilitiesController {
 			'orbis-subscriptions/cancel',
 			[
 				'label'               => \__( 'Cancel subscription', 'orbis-subscriptions' ),
-				'description'         => \__( 'Cancels an Orbis subscription, for example when the customer cancelled it by email. The subscription is not deleted: it stays active up to the expiration date and is not renewed after that. A subscription that is cancelled less than 1 month before the expiration date is renewed once more, final_expiration_date in the output is the date the subscription ends. Cancelling a parent subscription also cancels its active child subscriptions. Cancelling a subscription that is already cancelled changes nothing. A comment on each subscription documents the cancellation, put the reason in the explanation. Only cancel a subscription when the user asked for it. AI assistants must always pass their AI provider and model in the ai input. Use orbis-subscriptions/uncancel to withdraw a cancellation.', 'orbis-subscriptions' ),
+				'description'         => \__( 'Cancels an Orbis subscription after the customer cancelled it. It must always be possible to trace the cancellation back to the customer, so record its source: print the cancellation email of the customer, or the submission of the cancellation form, to PDF, upload it with orbis/upload-media or orbis/create-upload-link with post_id set to the post ID of the subscription, and pass its id in attachment_ids. Pass the person who cancelled in requested_by, the date of the email or form submission in cancel_date, and in the explanation how the cancellation was received, the reason and any other context, for example the website that moves to another agency or an agreement about the last invoice. The more context, the better. The subscription is not deleted: it stays active up to the expiration date and is not renewed after that. A subscription that is cancelled less than 1 month before the expiration date is renewed once more, final_expiration_date in the output is the date the subscription ends, tell the user this date. Cancelling a parent subscription also cancels its active child subscriptions. Cancelling a subscription that is already cancelled changes nothing. A comment on each subscription documents the cancellation with the source and the explanation. Only cancel a subscription when the user asked for it. AI assistants must always pass their AI provider and model in the ai input. Use orbis-subscriptions/uncancel to withdraw a cancellation.', 'orbis-subscriptions' ),
 				'category'            => 'orbis-subscriptions',
 				'input_schema'        => [
 					'type'                 => 'object',
-					'required'             => [ 'post_id', 'ai' ],
+					'required'             => [ 'post_id', 'explanation', 'ai' ],
 					'properties'           => [
-						'post_id'     => [
+						'post_id'        => [
 							'type'        => 'integer',
 							'description' => \__( 'Post ID of the subscription, the post_id in the orbis-subscriptions/search output.', 'orbis-subscriptions' ),
 							'minimum'     => 1,
 						],
-						'cancel_date' => [
+						'requested_by'   => [
+							'type'        => 'string',
+							'description' => \__( 'Person at the customer who cancelled the subscription, with name and email address, for example "Jan Jansen <jan@example.com>".', 'orbis-subscriptions' ),
+						],
+						'attachment_ids' => [
+							'type'        => 'array',
+							'description' => \__( 'Attachment IDs of the cancellation of the customer in the media library, for example the cancellation email or the submission of the cancellation form printed to PDF. Upload the file first with orbis/upload-media or orbis/create-upload-link. Files that are not attached to a post yet are attached to the subscription.', 'orbis-subscriptions' ),
+							'items'       => [
+								'type'    => 'integer',
+								'minimum' => 1,
+							],
+							'maxItems'    => 10,
+						],
+						'cancel_date'    => [
 							'type'        => 'string',
 							'description' => \__( 'Date the customer cancelled the subscription in Y-m-d format, for example the date of the email of the customer. Defaults to today, cannot be in the future.', 'orbis-subscriptions' ),
 							'pattern'     => $date_pattern,
 						],
-						'explanation' => [
+						'explanation'    => [
 							...$explanation_schema,
-							'description' => \__( 'Reason for the cancellation and its source, for example the email of the customer. It is added to the comment that documents the cancellation.', 'orbis-subscriptions' ),
+							'description' => \__( 'How the cancellation was received, for example "Cancelled by email of 12 December 2026", the reason and any other context. It is added to the comment that documents the cancellation.', 'orbis-subscriptions' ),
+							'minLength'   => 1,
 						],
-						'ai'          => [
+						'ai'             => [
 							...$ai_schema,
 							'description' => \__( 'The AI provider and model that made this change. AI assistants must always provide this, with the exact provider and model they run on.', 'orbis-subscriptions' ),
 						],
@@ -455,6 +469,17 @@ class AbilitiesController {
 						'final_expiration_date' => [
 							'type'        => [ 'string', 'null' ],
 							'description' => \__( 'Date the subscription ends, in Y-m-d format. Null when unknown.', 'orbis-subscriptions' ),
+						],
+						'attachments'           => [
+							'type'  => 'array',
+							'items' => [
+								'type'       => 'object',
+								'properties' => [
+									'id'    => [ 'type' => 'integer' ],
+									'title' => [ 'type' => 'string' ],
+									'url'   => [ 'type' => 'string' ],
+								],
+							],
 						],
 					],
 				],
@@ -1180,12 +1205,49 @@ class AbilitiesController {
 				'subscription'          => $this->get_subscription( (int) $row->post_id ),
 				'children'              => [],
 				'final_expiration_date' => $this->canceller->get_final_expiration_date( $row, $row->cancel_date ),
+				'attachments'           => [],
 			];
 		}
 
 		$explanation = \is_string( $input['explanation'] ?? null ) ? \trim( \sanitize_textarea_field( $input['explanation'] ) ) : '';
 
-		$result = $this->canceller->cancel( (int) $row->post_id, $cancel_date, null, $comment_meta, $explanation );
+		if ( '' === $explanation ) {
+			return new WP_Error(
+				'orbis_subscriptions_missing_explanation',
+				\__( 'The explanation is required: describe how the cancellation was received, the reason and any other context.', 'orbis-subscriptions' ),
+				[ 'status' => 400 ]
+			);
+		}
+
+		$attachments = $this->get_attachments( $input['attachment_ids'] ?? [] );
+
+		if ( $attachments instanceof WP_Error ) {
+			return $attachments;
+		}
+
+		$requested_by = \is_string( $input['requested_by'] ?? null ) ? \trim( \sanitize_text_field( $input['requested_by'] ) ) : '';
+
+		$lines = [];
+
+		if ( '' !== $requested_by ) {
+			/* translators: %s: person at the customer who cancelled the subscription. */
+			$lines[] = \sprintf( \__( 'Cancelled by: %s', 'orbis-subscriptions' ), $requested_by );
+
+			$comment_meta['_orbis_subscription_requested_by'] = $requested_by;
+		}
+
+		foreach ( $attachments as $attachment ) {
+			/* translators: 1: attachment title, 2: attachment URL. */
+			$lines[] = \sprintf( \__( 'Cancellation of the customer: %1$s %2$s', 'orbis-subscriptions' ), $attachment['title'], $attachment['url'] );
+		}
+
+		if ( \count( $attachments ) > 0 ) {
+			$comment_meta['_orbis_subscription_attachment_ids'] = \implode( ',', \array_column( $attachments, 'id' ) );
+		}
+
+		$note = \trim( \implode( "\n", $lines ) . "\n\n" . $explanation );
+
+		$result = $this->canceller->cancel( (int) $row->post_id, $cancel_date, null, $comment_meta, $note );
 
 		if ( false === $result ) {
 			return new WP_Error(
@@ -1195,12 +1257,55 @@ class AbilitiesController {
 			);
 		}
 
+		foreach ( $attachments as $attachment ) {
+			if ( 0 === (int) \get_post_field( 'post_parent', $attachment['id'] ) && \current_user_can( 'edit_post', $attachment['id'] ) ) {
+				\wp_update_post(
+					[
+						'ID'          => $attachment['id'],
+						'post_parent' => (int) $row->post_id,
+					]
+				);
+			}
+		}
+
 		return [
 			'changed'               => true,
 			'subscription'          => $this->get_subscription( (int) $row->post_id ),
 			'children'              => \array_values( \array_filter( \array_map( $this->get_subscription( ... ), $result['children'] ) ) ),
 			'final_expiration_date' => $result['final_expiration_date'],
+			'attachments'           => $attachments,
 		];
+	}
+
+	/**
+	 * Get the attachments that document a cancellation.
+	 *
+	 * @param mixed $attachment_ids Attachment IDs.
+	 * @return array<int, array{id: int, title: string, url: string}>|WP_Error
+	 */
+	private function get_attachments( $attachment_ids ) {
+		$attachments = [];
+
+		foreach ( \array_unique( \array_map( 'intval', (array) $attachment_ids ) ) as $attachment_id ) {
+			$attachment = \get_post( $attachment_id );
+
+			if ( null === $attachment || 'attachment' !== $attachment->post_type || ! \current_user_can( 'read_post', $attachment_id ) ) {
+				return new WP_Error(
+					'orbis_subscriptions_attachment_not_found',
+					/* translators: %d: attachment ID. */
+					\sprintf( \__( 'Attachment with ID %d not found. Upload the file first with orbis/upload-media or orbis/create-upload-link.', 'orbis-subscriptions' ), $attachment_id ),
+					[ 'status' => 400 ]
+				);
+			}
+
+			$attachments[] = [
+				'id'    => $attachment_id,
+				'title' => \get_the_title( $attachment ),
+				'url'   => (string) \wp_get_attachment_url( $attachment_id ),
+			];
+		}
+
+		return $attachments;
 	}
 
 	/**
