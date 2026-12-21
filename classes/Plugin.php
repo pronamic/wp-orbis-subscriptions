@@ -42,7 +42,7 @@ class Plugin {
 		$canceller = new Canceller();
 
 		( new CommentFormController( $canceller ) )->setup();
-		( new AbilitiesController( $canceller ) )->setup();
+		( new AbilitiesController( $canceller, new Report() ) )->setup();
 
 		add_action( 'init', $this->init( ... ) );
 

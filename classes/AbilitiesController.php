@@ -24,12 +24,17 @@ class AbilitiesController {
 	 * Construct abilities controller.
 	 *
 	 * @param Canceller $canceller Canceller.
+	 * @param Report    $report    Report.
 	 */
 	public function __construct(
 		/**
 		 * Canceller.
 		 */
-		private readonly Canceller $canceller
+		private readonly Canceller $canceller,
+		/**
+		 * Report.
+		 */
+		private readonly Report $report
 	) {
 	}
 
@@ -54,6 +59,7 @@ class AbilitiesController {
 	 */
 	public function mcp_server_tools( $tools ) {
 		$tools[] = 'orbis-subscriptions/search';
+		$tools[] = 'orbis-subscriptions/report';
 		$tools[] = 'orbis-subscriptions/create';
 		$tools[] = 'orbis-subscriptions/set-parent';
 		$tools[] = 'orbis-subscriptions/cancel';
@@ -186,7 +192,7 @@ class AbilitiesController {
 			'orbis-subscriptions/search',
 			[
 				'label'               => \__( 'Search subscriptions', 'orbis-subscriptions' ),
-				'description'         => \__( 'Searches Orbis subscriptions by name, customer or product and returns the matching subscriptions with their customer, product, dates, comment count and latest comments. Use orbis/search-comments for the full comment history of a subscription.', 'orbis-subscriptions' ),
+				'description'         => \__( 'Searches Orbis subscriptions by name, customer or product and returns the matching subscriptions with their customer, product, dates, comment count and latest comments. Use orbis/search-comments for the full comment history of a subscription. Use orbis-subscriptions/report to count new and cancelled subscriptions in a period and for the revenue involved.', 'orbis-subscriptions' ),
 				'category'            => 'orbis-subscriptions',
 				'input_schema'        => [
 					'type'                 => 'object',
@@ -216,6 +222,26 @@ class AbilitiesController {
 							'description' => \__( 'Limit the results to active subscriptions (not cancelled or not yet expired), cancelled subscriptions, or any subscription.', 'orbis-subscriptions' ),
 							'enum'        => [ 'any', 'active', 'cancelled' ],
 							'default'     => 'any',
+						],
+						'activated_from' => [
+							'type'        => 'string',
+							'description' => \__( 'Limit the results to subscriptions activated on or after this date, in Y-m-d format.', 'orbis-subscriptions' ),
+							'pattern'     => $date_pattern,
+						],
+						'activated_to'   => [
+							'type'        => 'string',
+							'description' => \__( 'Limit the results to subscriptions activated on or before this date, in Y-m-d format.', 'orbis-subscriptions' ),
+							'pattern'     => $date_pattern,
+						],
+						'cancelled_from' => [
+							'type'        => 'string',
+							'description' => \__( 'Limit the results to subscriptions cancelled on or after this date, in Y-m-d format.', 'orbis-subscriptions' ),
+							'pattern'     => $date_pattern,
+						],
+						'cancelled_to'   => [
+							'type'        => 'string',
+							'description' => \__( 'Limit the results to subscriptions cancelled on or before this date, in Y-m-d format.', 'orbis-subscriptions' ),
+							'pattern'     => $date_pattern,
 						],
 						'comments'       => [
 							'type'        => 'integer',
@@ -253,6 +279,129 @@ class AbilitiesController {
 					],
 				],
 				'execute_callback'    => $this->search_subscriptions( ... ),
+				'permission_callback' => fn() => \current_user_can( 'edit_posts' ),
+				'meta'                => [
+					'show_in_rest' => true,
+					'annotations'  => [
+						'readonly'    => true,
+						'destructive' => false,
+						'idempotent'  => true,
+					],
+				],
+			]
+		);
+
+		$metric_schema = [
+			'type'       => 'object',
+			'properties' => [
+				'count'          => [ 'type' => 'integer' ],
+				'annual_revenue' => [ 'type' => 'number' ],
+			],
+		];
+
+		$metrics_properties = [
+			'start'     => $metric_schema,
+			'new'       => $metric_schema,
+			'cancelled' => $metric_schema,
+			'ended'     => $metric_schema,
+			'end'       => $metric_schema,
+			'net'       => $metric_schema,
+		];
+
+		\wp_register_ability(
+			'orbis-subscriptions/report',
+			[
+				'label'               => \__( 'Report subscriptions', 'orbis-subscriptions' ),
+				'description'         => \__( 'Reports how many Orbis subscriptions were added and cancelled in a period and the annual revenue involved, in total and optionally grouped by customer or product. Use it for questions such as how many subscriptions were cancelled last year, which customers or products lost the most revenue, and whether the subscriptions grew or shrank. new counts subscriptions activated in the period, cancelled counts subscriptions by the date the customer cancelled, even if they are still active up to their expiration date, and ended counts subscriptions that reached a fixed end date without being cancelled. start and end are the subscriptions that were activated and not cancelled or ended before and after the period, net is end minus start, so start + new - cancelled - ended = end. annual_revenue is the recurring revenue per year at the current product price, not the invoiced amount: price changes and discounts are not taken into account, tell the user this. A customer that switches to another product counts as both cancelled and new. Parent subscriptions are left out because only their child subscriptions are billed. Subscriptions of products that do not renew are left out too, excluded shows how many. Always mention the period in the answer, because last year can mean the previous calendar year or the past 12 months. Use orbis-subscriptions/search with the activated and cancelled date filters to list the subscriptions behind the numbers.', 'orbis-subscriptions' ),
+				'category'            => 'orbis-subscriptions',
+				'input_schema'        => [
+					'type'                 => 'object',
+					'required'             => [ 'start_date', 'end_date' ],
+					'properties'           => [
+						'start_date'  => [
+							'type'        => 'string',
+							'description' => \__( 'First day of the period in Y-m-d format.', 'orbis-subscriptions' ),
+							'pattern'     => $date_pattern,
+						],
+						'end_date'    => [
+							'type'        => 'string',
+							'description' => \__( 'Last day of the period (inclusive) in Y-m-d format.', 'orbis-subscriptions' ),
+							'pattern'     => $date_pattern,
+						],
+						'group_by'    => [
+							'type'        => 'string',
+							'description' => \__( 'Group the numbers by customer or product. Groups without changes in the period are left out, but they are included in the totals.', 'orbis-subscriptions' ),
+							'enum'        => [ 'none', 'customer', 'product' ],
+							'default'     => 'none',
+						],
+						'customer_id' => [
+							'type'        => 'integer',
+							'description' => \__( 'Limit the report to subscriptions of this customer, an Orbis contact ID (person or organization).', 'orbis-subscriptions' ),
+							'minimum'     => 1,
+						],
+						'product_id'  => [
+							'type'        => 'integer',
+							'description' => \__( 'Limit the report to subscriptions of this Orbis product ID.', 'orbis-subscriptions' ),
+							'minimum'     => 1,
+						],
+						'orderby'     => [
+							'type'        => 'string',
+							'description' => \__( 'Annual revenue to sort the groups by, highest first: cancelled, new, or net for the largest change up or down.', 'orbis-subscriptions' ),
+							'enum'        => [ 'cancelled', 'new', 'net' ],
+							'default'     => 'cancelled',
+						],
+						'per_page'    => [
+							'type'        => 'integer',
+							'description' => \__( 'Maximum number of groups to return.', 'orbis-subscriptions' ),
+							'minimum'     => 1,
+							'maximum'     => 100,
+							'default'     => 50,
+						],
+						'page'        => [
+							'type'        => 'integer',
+							'description' => \__( 'Page of groups to return.', 'orbis-subscriptions' ),
+							'minimum'     => 1,
+							'default'     => 1,
+						],
+					],
+					'additionalProperties' => false,
+				],
+				'output_schema'       => [
+					'type'       => 'object',
+					'properties' => [
+						'start_date'   => [ 'type' => 'string' ],
+						'end_date'     => [ 'type' => 'string' ],
+						'currency'     => [ 'type' => 'string' ],
+						'totals'       => [
+							'type'       => 'object',
+							'properties' => $metrics_properties,
+						],
+						'excluded'     => [
+							'type'        => 'object',
+							'description' => \__( 'Number of new and cancelled subscriptions of products that do not renew, these are not part of the other numbers.', 'orbis-subscriptions' ),
+							'properties'  => [
+								'new'       => [ 'type' => 'integer' ],
+								'cancelled' => [ 'type' => 'integer' ],
+							],
+						],
+						'total_groups' => [ 'type' => 'integer' ],
+						'page'         => [ 'type' => 'integer' ],
+						'per_page'     => [ 'type' => 'integer' ],
+						'groups'       => [
+							'type'  => 'array',
+							'items' => [
+								'type'       => 'object',
+								'properties' => [
+									'id'      => $nullable_integer,
+									'post_id' => $nullable_integer,
+									'name'    => $nullable_string,
+									...$metrics_properties,
+								],
+							],
+						],
+					],
+				],
+				'execute_callback'    => $this->report_subscriptions( ... ),
 				'permission_callback' => fn() => \current_user_can( 'edit_posts' ),
 				'meta'                => [
 					'show_in_rest' => true,
@@ -552,7 +701,7 @@ class AbilitiesController {
 	 * Search subscriptions.
 	 *
 	 * @param array $input Input.
-	 * @return array
+	 * @return array|WP_Error
 	 */
 	public function search_subscriptions( $input = [] ) {
 		global $wpdb;
@@ -610,6 +759,27 @@ class AbilitiesController {
 			$conditions[] = $wpdb->prepare( 'post.post_parent = %d', $input['parent_post_id'] );
 		}
 
+		$date_conditions = [
+			'activated_from' => 'subscription.activation_date >= %s',
+			'activated_to'   => 'subscription.activation_date <= %s',
+			'cancelled_from' => 'subscription.cancel_date >= %s',
+			'cancelled_to'   => 'subscription.cancel_date <= %s',
+		];
+
+		foreach ( $date_conditions as $name => $condition ) {
+			if ( ! isset( $input[ $name ] ) ) {
+				continue;
+			}
+
+			$date = $this->parse_date( $input[ $name ], $name );
+
+			if ( $date instanceof WP_Error ) {
+				return $date;
+			}
+
+			$conditions[] = $wpdb->prepare( $condition, $date->format( 'Y-m-d' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- The conditions are defined above.
+		}
+
 		switch ( $input['status'] ) {
 			case 'active':
 				$conditions[] = '( subscription.cancel_date IS NULL OR subscription.expiration_date >= CURRENT_DATE() )';
@@ -656,6 +826,100 @@ class AbilitiesController {
 			'page'          => $page,
 			'per_page'      => $per_page,
 			'subscriptions' => \array_map( $this->format_subscription( ... ), $results ),
+		];
+	}
+
+	/**
+	 * Report subscriptions.
+	 *
+	 * @param array $input Input.
+	 * @return array|WP_Error
+	 */
+	public function report_subscriptions( $input = [] ) {
+		global $wpdb;
+
+		$input = \wp_parse_args(
+			(array) $input,
+			[
+				'start_date'  => '',
+				'end_date'    => '',
+				'group_by'    => 'none',
+				'customer_id' => null,
+				'product_id'  => null,
+				'orderby'     => 'cancelled',
+				'per_page'    => 50,
+				'page'        => 1,
+			]
+		);
+
+		$start_date = $this->parse_date( $input['start_date'], 'start_date' );
+
+		if ( $start_date instanceof WP_Error ) {
+			return $start_date;
+		}
+
+		$end_date = $this->parse_date( $input['end_date'], 'end_date' );
+
+		if ( $end_date instanceof WP_Error ) {
+			return $end_date;
+		}
+
+		if ( $end_date < $start_date ) {
+			return new WP_Error(
+				'orbis_subscriptions_invalid_period',
+				\__( 'The end date cannot be before the start date.', 'orbis-subscriptions' ),
+				[ 'status' => 400 ]
+			);
+		}
+
+		if ( ! isset( $wpdb->orbis_products ) ) {
+			return new WP_Error( 'orbis_subscriptions_products_unavailable', \__( 'The report requires the Orbis Products plugin.', 'orbis-subscriptions' ) );
+		}
+
+		$contacts_table = null;
+
+		if ( 'customer' === $input['group_by'] ) {
+			if ( ! \class_exists( \Pronamic\Orbis\Contacts\ContactsTable::class ) ) {
+				return new WP_Error( 'orbis_subscriptions_contacts_unavailable', \__( 'Grouping by customer requires the Orbis Contacts plugin.', 'orbis-subscriptions' ) );
+			}
+
+			$contacts_table = \Pronamic\Orbis\Contacts\ContactsTable::get_table_name();
+		}
+
+		$report = $this->report->get_report(
+			$start_date->format( 'Y-m-d' ),
+			$end_date->format( 'Y-m-d' ),
+			$input['group_by'],
+			null === $input['customer_id'] ? null : (int) $input['customer_id'],
+			null === $input['product_id'] ? null : (int) $input['product_id'],
+			$contacts_table
+		);
+
+		if ( null === $report ) {
+			return new WP_Error( 'orbis_subscriptions_report_failed', \__( 'The report could not be retrieved from the database.', 'orbis-subscriptions' ) );
+		}
+
+		$groups  = $report['groups'];
+		$orderby = $input['orderby'];
+
+		\usort(
+			$groups,
+			fn( $a, $b ) => [ \abs( $b[ $orderby ]['annual_revenue'] ), $b[ $orderby ]['count'], $a['id'] ] <=> [ \abs( $a[ $orderby ]['annual_revenue'] ), $a[ $orderby ]['count'], $b['id'] ]
+		);
+
+		$per_page = \max( 1, \min( 100, (int) $input['per_page'] ) );
+		$page     = \max( 1, (int) $input['page'] );
+
+		return [
+			'start_date'   => $start_date->format( 'Y-m-d' ),
+			'end_date'     => $end_date->format( 'Y-m-d' ),
+			'currency'     => 'EUR',
+			'totals'       => $report['totals'],
+			'excluded'     => $report['excluded'],
+			'total_groups' => \count( $groups ),
+			'page'         => $page,
+			'per_page'     => $per_page,
+			'groups'       => \array_slice( $groups, ( $page - 1 ) * $per_page, $per_page ),
 		];
 	}
 
